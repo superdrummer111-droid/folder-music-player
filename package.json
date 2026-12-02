@@ -1,0 +1,73 @@
+{
+  "name": "folder-music-player",
+  "productName": "폴더 음악 플레이어",
+  "version": "1.2.0",
+  "description": "폴더 탐색기 형태로 음원을 보고, 바로 재생하고, 폴더에 담고, 이름을 바꾸는 데스크톱 앱",
+  "main": "main.js",
+  "author": "Folder Music Player",
+  "license": "MIT",
+  "scripts": {
+    "start": "electron .",
+    "dist:win": "electron-builder --win",
+    "dist:mac": "electron-builder --mac",
+    "dist:linux": "electron-builder --linux",
+    "release": "electron-builder --win --publish always"
+  },
+  "devDependencies": {
+    "electron": "45.3.4",
+    "electron-builder": "26.18.1"
+  },
+  "build": {
+    "appId": "local.folder-music-player",
+    "productName": "FolderMusicPlayer",
+    "files": [
+      "main.js",
+      "preload.js",
+      "index.html",
+      "renderer.js",
+      "style.css"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
+    "mac": {
+      "target": [
+        "dmg"
+      ]
+    },
+    "linux": {
+      "target": [
+        "AppImage"
+      ]
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "artifactName": "FolderMusicPlayer-Setup-${version}.${ext}",
+      "shortcutName": "폴더 음악 플레이어",
+      "createDesktopShortcut": true
+    },
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "superdrummer111-droid",
+        "repo": "folder-music-player",
+        "releaseType": "release"
+      }
+    ]
+  },
+  "dependencies": {
+    "electron-updater": "^6.8.12"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/superdrummer111-droid/folder-music-player.git"
+  }
+}

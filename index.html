@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; media-src 'self' file:; style-src 'self' 'unsafe-inline'">
+<title>폴더 음악 플레이어</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <h1>🎵 폴더 음악 플레이어 <span class="muted" id="appVer"></span></h1>
+  <button class="primary" id="pickBtn">📂 음악 폴더 선택</button>
+  <button id="refreshBtn" title="새로고침 (F5)">↻ 새로고침</button>
+  <span id="rootPath" class="muted"></span>
+</header>
+
+<aside id="side">
+  <ul class="tree" id="tree"></ul>
+  <div class="empty" id="treeEmpty">‘음악 폴더 선택’을 눌러<br>음악이 있는 폴더를 고르세요</div>
+  <div class="hint">곡을 끌어서 폴더에 놓으면 이동, <b>Ctrl</b>을 누른 채 놓으면 복사됩니다.</div>
+</aside>
+
+<main>
+  <div class="crumb">
+    <label class="chk" title="전체 선택"><input type="checkbox" id="allChk"></label>
+    <span class="path" id="curPath">폴더를 선택하세요</span>
+    <button id="newFolderBtn" title="현재 폴더 안에 새 폴더 만들기">＋ 새 폴더</button>
+    <input type="search" id="search" placeholder="이 폴더에서 검색…">
+  </div>
+  <div class="selbar" id="selbar" hidden>
+    <b id="selCount"></b>
+    <button id="copyBtn">📋 폴더에 복사해 담기</button>
+    <button id="binSelBtn" class="primary">🧺 담기함에 담기</button>
+    <button id="moveBtn">✂ 폴더로 옮겨 담기</button>
+    <button id="trashBtn">🗑 휴지통</button>
+    <button id="clearSelBtn">선택 해제</button>
+  </div>
+  <ul class="files" id="files"></ul>
+  <div class="empty" id="filesEmpty">왼쪽에서 폴더를 누르면 음원 목록이 나타납니다.</div>
+</main>
+
+<section id="bin">
+  <div class="bin-head">
+    <b>🧺 담기함</b>
+    <button id="binNewBtn" class="primary" title="담기함에 새 폴더 만들기">＋ 새 폴더</button>
+  </div>
+  <div class="bin-loc">
+    <span class="muted" id="binRootLabel"></span>
+    <button class="icon" id="binOpenRootBtn" title="담기함 폴더 열기">📂</button>
+    <button class="icon" id="binPickRootBtn" title="담기함 위치 바꾸기">⚙️</button>
+  </div>
+  <div class="seg" title="담을 때 원본을 남길지 정합니다">
+    <button id="modeCopy" class="on">📋 복사해서 담기</button>
+    <button id="modeMove">✂ 옮겨서 담기</button>
+  </div>
+  <ul class="bins" id="bins"></ul>
+  <div class="empty small" id="binsEmpty">‘＋ 새 폴더’를 눌러<br>음원을 모을 폴더를 만드세요.</div>
+  <div class="bin-files-head" id="binFilesHead" hidden>
+    <span id="binActiveName"></span>
+    <button class="icon" id="binRenameBtn" title="폴더 이름 바꾸기">✏️</button>
+    <button class="icon" id="binRevealBtn" title="탐색기에서 열기">🔍</button>
+  </div>
+  <ul class="bin-files" id="binFiles"></ul>
+  <div class="hint">왼쪽 목록의 <b>＋</b>를 누르거나 곡을 여기 폴더로 끌어다 놓으면 선택된 폴더에 담깁니다.</div>
+</section>
+
+<footer>
+  <div class="controls">
+    <button id="prevBtn" title="이전 곡">⏮</button>
+    <button id="nextBtn" title="다음 곡">⏭</button>
+    <button id="shuffleBtn" title="셔플">🔀</button>
+    <button id="repeatBtn" title="반복 모드">🔁 폴더반복</button>
+  </div>
+  <div id="nowPlaying">재생 중인 곡 없음</div>
+  <audio id="audio" controls></audio>
+</footer>
+
+<div id="toast" hidden></div>
+
+<dialog id="promptDlg">
+  <form method="dialog">
+    <div id="promptTitle"></div>
+    <input id="promptInput" autocomplete="off">
+    <div class="dlg-btns">
+      <button value="cancel" formnovalidate>취소</button>
+      <button value="ok" class="primary" id="promptOk">확인</button>
+    </div>
+  </form>
+</dialog>
+
+<script src="renderer.js"></script>
+</body>
+</html>
