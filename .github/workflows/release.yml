@@ -27,13 +27,24 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           v=$(node -p "require('./package.json').version")
-          if gh release view "v$v" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+          # latest.yml까지 올라간 릴리스만 '완료'로 봄
+          if gh release view "v$v" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' 2>/dev/null | grep -qx latest.yml; then
             echo "v$v already released"; echo "skip=true" >> "$GITHUB_OUTPUT"
           fi
       - run: npm ci
         if: steps.check.outputs.skip != 'true'
-      - name: Build installer and publish to GitHub Releases
+      - name: Build installer
         if: steps.check.outputs.skip != 'true'
-        run: npx electron-builder --win --publish always
+        run: npx electron-builder --win --publish never
+      - name: Publish to GitHub Releases
+        if: steps.check.outputs.skip != 'true'
+        shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          v="v${{ steps.check.outputs.version }}"
+          gh release view "$v" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 || \
+            gh release create "$v" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "$v" --notes "폴더 음악 플레이어 $v"
+          gh release upload "$v" --repo "$GITHUB_REPOSITORY" --clobber \
+            dist/*.exe dist/*.exe.blockmap dist/latest.yml

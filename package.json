@@ -2,7 +2,7 @@
   "name": "folder-music-player",
   "productName": "폴더 음악 플레이어",
   "version": "1.2.0",
-  "description": "폴더 탐색기 형태로 음원을 보고, 바로 재생하고, 폴더에 담고, 이름을 바꾸는 데스크톱 앱",
+  "description": "폴더 탐색기 형태로 음원을 보고, 바로 재생하고, 담기함에 모으고, 이름을 바꾸는 데스크톱 앱",
   "main": "main.js",
   "author": "Folder Music Player",
   "license": "MIT",
