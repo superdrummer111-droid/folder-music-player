@@ -386,7 +386,7 @@ function prev() {
   playCurrent();
 }
 audio.onended = () => next(true);
-audio.onplay = () => { stopLayer(); renderFiles(); renderBin(); };
+audio.onplay = () => { stopLayer(); stopShots(); renderFiles(); renderBin(); };
 audio.onpause = () => { renderFiles(); renderBin(); };
 audio.onerror = () => {
   const f = playing();
@@ -602,6 +602,7 @@ async function playLayered(paths) {
   if (!paths.length) return;
   if (paths.length === 1) toast('한 곡만 선택했어요. 그냥 재생합니다.');
   stopLayer();
+  stopShots();
   audio.pause();
   actx ??= new AudioContext();
   if (actx.state === 'suspended') await actx.resume();
@@ -676,6 +677,9 @@ function wirePad(btn, li, f) {
 }
 async function shoot(p, li, btn) {
   ensureCtx();
+  // 다른 소리를 누르면, 플레이어에서 재생(반복) 중이던 곡과 동시 재생은 멈춤
+  if (!audio.paused) audio.pause();
+  if (layerPaths.size) stopLayer();
   let buf;
   try { buf = await decodeFile(p); }
   catch { toast('재생할 수 없는 파일입니다: ' + p.split(SEP).pop(), true); return; }
