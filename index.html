@@ -9,14 +9,13 @@
 <body>
 <header>
   <h1>🎵 폴더 음악 플레이어 <span class="muted" id="appVer"></span></h1>
-  <button class="primary" id="pickBtn">📂 음악 폴더 선택</button>
+  <button class="primary" id="pickBtn">＋ 폴더 추가</button>
   <button id="refreshBtn" title="새로고침 (F5)">↻ 새로고침</button>
-  <span id="rootPath" class="muted"></span>
 </header>
 
 <aside id="side">
   <ul class="tree" id="tree"></ul>
-  <div class="empty" id="treeEmpty">‘음악 폴더 선택’을 눌러<br>음악이 있는 폴더를 고르세요</div>
+  <div class="empty" id="treeEmpty">‘＋ 폴더 추가’를 눌러<br>음악이 있는 폴더를 고르세요.<br>여러 폴더를 추가할 수 있어요.</div>
   <div class="hint">곡을 끌어서 폴더에 놓으면 이동, <b>Ctrl</b>을 누른 채 놓으면 복사됩니다.</div>
 </aside>
 
@@ -30,6 +29,7 @@
   <div class="selbar" id="selbar" hidden>
     <b id="selCount"></b>
     <button id="copyBtn">📋 폴더에 복사해 담기</button>
+    <button id="layerBtn" class="primary">🔊 동시 재생</button>
     <button id="binSelBtn" class="primary">🧺 담기함에 담기</button>
     <button id="moveBtn">✂ 폴더로 옮겨 담기</button>
     <button id="trashBtn">🗑 휴지통</button>
@@ -56,9 +56,13 @@
   <ul class="bins" id="bins"></ul>
   <div class="empty small" id="binsEmpty">‘＋ 새 폴더’를 눌러<br>음원을 모을 폴더를 만드세요.</div>
   <div class="bin-files-head" id="binFilesHead" hidden>
+    <label class="chk" title="전체 선택"><input type="checkbox" id="binAllChk"></label>
     <span id="binActiveName"></span>
     <button class="icon" id="binRenameBtn" title="폴더 이름 바꾸기">✏️</button>
     <button class="icon" id="binRevealBtn" title="탐색기에서 열기">🔍</button>
+  </div>
+  <div class="bin-layer" id="binLayerRow" hidden>
+    <button class="primary" id="binLayerBtn">🔊 체크한 곡 동시 재생</button>
   </div>
   <ul class="bin-files" id="binFiles"></ul>
   <div class="hint">왼쪽 목록의 <b>＋</b>를 누르거나 곡을 여기 폴더로 끌어다 놓으면 선택된 폴더에 담깁니다.</div>
@@ -70,8 +74,19 @@
     <button id="nextBtn" title="다음 곡">⏭</button>
     <button id="shuffleBtn" title="셔플">🔀</button>
     <button id="repeatBtn" title="반복 모드">🔁 폴더반복</button>
+    <button id="padBtn" title="켜면 ▶를 누를 때마다 음원이 겹쳐서 재생됩니다">🥁 겹쳐 재생: 켬</button>
   </div>
   <div id="nowPlaying">재생 중인 곡 없음</div>
+  <div id="shotBar" hidden>
+    <span id="shotCount"></span>
+    <button id="shotStop" title="모두 정지 (Esc)">■ 모두 정지</button>
+  </div>
+  <div id="layerBar" hidden>
+    <span id="layerInfo"></span>
+    <label class="loopchk"><input type="checkbox" id="layerLoop"> 반복</label>
+    <button id="layerReplay" title="처음부터 다시 (R)">↺ 다시</button>
+    <button id="layerStop" title="정지 (Esc)">■ 정지</button>
+  </div>
   <audio id="audio" controls></audio>
 </footer>
 

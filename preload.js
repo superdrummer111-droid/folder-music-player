@@ -6,8 +6,9 @@ const call = (ch, ...args) => ipcRenderer.invoke(ch, ...args).catch(err => {
 });
 
 contextBridge.exposeInMainWorld('api', {
-  getLastRoot: () => call('get-last-root'),
-  pickRoot: () => call('pick-root'),
+  getRoots: () => call('get-roots'),
+  addRoot: () => call('add-root'),
+  removeRoot: (p) => call('remove-root', p),
   pickDest: (defaultPath) => call('pick-dest', defaultPath),
   scan: (root) => call('scan', root),
   rename: (oldPath, newName) => call('rename', oldPath, newName),
@@ -20,5 +21,6 @@ contextBridge.exposeInMainWorld('api', {
   renameDir: (p, name) => call('rename-dir', p, name),
   openPath: (p) => call('open-path', p),
   getVersion: () => call('get-version'),
+  readFile: (p) => call('read-file', p),
   onUpdateStatus: (cb) => ipcRenderer.on('update-status', (e, msg) => cb(msg)),
 });

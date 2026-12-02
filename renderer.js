@@ -2,8 +2,10 @@ const $ = id => document.getElementById(id);
 const audio = $('audio');
 const EXT = /\.([^.]+)$/;
 
-let rootPath = null;
-let tree = null;
+let roots = [];                // 왼쪽에 추가한 폴더들
+let tree = null;               // { dirs: [각 폴더의 트리] } (가상 최상위)
+const SEP = /[\\/]/;
+const rootOf = p => roots.find(r => p === r || (p.startsWith(r) && SEP.test(p[r.length])));
 const openSet = new Set();     // 펼쳐진 폴더 경로
 let selectedPath = null;       // 우측에 보이는 폴더
 const checked = new Set();     // 체크된 파일 경로
@@ -52,31 +54,40 @@ function ask(title, value = '') {
 const playing = () => queue[qi] || null;
 
 /* ---------- 폴더 열기 / 새로고침 ---------- */
-async function loadRoot(p) {
-  rootPath = p;
-  $('rootPath').textContent = p;
-  openSet.clear(); openSet.add(p);
-  selectedPath = p;
-  checked.clear();
-  await refresh();
-}
 async function refresh() {
   await refreshBin();
-  if (!rootPath) return;
-  tree = await api.scan(rootPath);
-  if (!findNode(selectedPath)) selectedPath = rootPath;
+  const trees = await Promise.all(roots.map(r => api.scan(r)));
+  tree = { name: '', path: '\u0000', dirs: trees, files: [] };
+  if (selectedPath && !findNode(selectedPath)) selectedPath = roots[0] || null;
   for (const p of [...checked]) if (!findFile(p)) checked.delete(p);
   renderTree(); renderFiles();
 }
-$('pickBtn').onclick = async () => { const p = await api.pickRoot(); if (p) loadRoot(p); };
+async function addRoot() {
+  const res = await api.addRoot();
+  if (!res) return;
+  roots = res.roots;
+  for (const p of res.added) openSet.add(p);
+  if (res.added.length) { selectedPath = res.added[0]; checked.clear(); }
+  await refresh();
+  if (res.added.length) toast(`폴더 ${res.added.length}개를 추가했습니다.`);
+  else toast('이미 추가된 폴더입니다.');
+}
+async function removeRoot(p) {
+  roots = await api.removeRoot(p);
+  if (selectedPath && rootOf(selectedPath) === undefined) { selectedPath = roots[0] || null; checked.clear(); }
+  await refresh();
+  toast('목록에서 뺐습니다. (실제 폴더는 그대로 있어요)');
+}
+$('pickBtn').onclick = addRoot;
 $('refreshBtn').onclick = () => refresh();
 
 /* ---------- 좌측 트리 ---------- */
 function renderTree() {
   const ul = $('tree');
   ul.innerHTML = '';
-  $('treeEmpty').hidden = !!tree;
-  if (tree) ul.appendChild(treeItem(tree));
+  const has = tree && tree.dirs.length > 0;
+  $('treeEmpty').hidden = has;
+  if (has) tree.dirs.forEach(t => ul.appendChild(treeItem(t)));
 }
 function treeItem(node) {
   const isOpen = openSet.has(node.path);
@@ -97,6 +108,15 @@ function treeItem(node) {
   cnt.className = 'count';
   cnt.textContent = total(node);
   row.append(tw, label, cnt);
+  if (roots.includes(node.path)) {
+    row.classList.add('root');
+    const rm = document.createElement('button');
+    rm.className = 'rm';
+    rm.title = '목록에서 빼기 (폴더는 지워지지 않아요)';
+    rm.textContent = '✕';
+    rm.onclick = e => { e.stopPropagation(); removeRoot(node.path); };
+    row.appendChild(rm);
+  }
   row.onclick = () => {
     if (node.dirs.length) openSet.add(node.path);
     if (selectedPath !== node.path) { selectedPath = node.path; checked.clear(); $('search').value = ''; }
@@ -129,16 +149,19 @@ function renderFiles() {
   ul.innerHTML = '';
   const node = findNode(selectedPath);
   $('newFolderBtn').disabled = !node;
-  if (!node) { updateSelbar(); return; }
-  const rel = node.path === rootPath ? node.name : tree.name + node.path.slice(rootPath.length);
-  $('curPath').textContent = '📁 ' + rel.split(/[\\/]/).join(' › ');
+  if (!node) { $('curPath').textContent = '왼쪽에서 폴더를 선택하세요'; $('filesEmpty').hidden = false; updateSelbar(); return; }
+  const rp = rootOf(node.path) || node.path;
+  const rootName = rp.split(SEP).filter(Boolean).pop() || rp;
+  const rel = rootName + node.path.slice(rp.length);
+  $('curPath').textContent = '📁 ' + rel.split(SEP).filter(Boolean).join(' › ');
+  $('curPath').title = node.path;
 
   const list = visibleFiles();
   const cur = playing();
   list.forEach(f => {
     const li = document.createElement('li');
     const isPlaying = cur && cur.path === f.path;
-    li.className = (isPlaying ? 'playing ' : '') + (checked.has(f.path) ? 'checked' : '');
+    li.className = (isPlaying ? 'playing ' : '') + (checked.has(f.path) ? 'checked ' : '') + (layerPaths.has(f.path) ? 'layering' : '');
     li.draggable = true;
     li.ondragstart = e => {
       dragPaths = checked.has(f.path) ? [...checked] : [f.path];
@@ -165,6 +188,7 @@ function renderFiles() {
       qi = queue.findIndex(x => x.path === f.path);
       playCurrent();
     };
+    wirePad(btn, li, f);
 
     const nm = document.createElement('span');
     nm.className = 'fname';
@@ -298,7 +322,7 @@ async function putInto(paths, destDir, mode) {
   renderFiles();
 }
 async function putSelected(mode) {
-  const dest = await api.pickDest(selectedPath || rootPath);
+  const dest = await api.pickDest(selectedPath || roots[0]);
   if (dest) putInto([...checked], dest, mode);
 }
 $('copyBtn').onclick = () => putSelected('copy');
@@ -362,7 +386,8 @@ function prev() {
   playCurrent();
 }
 audio.onended = () => next(true);
-audio.onplay = audio.onpause = () => { renderFiles(); renderBin(); };
+audio.onplay = () => { stopLayer(); renderFiles(); renderBin(); };
+audio.onpause = () => { renderFiles(); renderBin(); };
 audio.onerror = () => {
   const f = playing();
   if (f && audio.getAttribute('src')) $('nowPlaying').textContent = '⚠ 재생할 수 없는 파일: ' + f.name;
@@ -379,6 +404,8 @@ document.addEventListener('keydown', e => {
   if (e.target.tagName === 'INPUT' || $('promptDlg').open) return;
   if (e.code === 'Space') { e.preventDefault(); if (audio.getAttribute('src')) audio.paused ? audio.play() : audio.pause(); }
   if (e.key === 'F5') { e.preventDefault(); refresh(); }
+  if (e.key === 'Escape' && layerPaths.size) stopLayer();
+  if ((e.key === 'r' || e.key === 'R') && lastLayer.length) playLayered(lastLayer);
 });
 
 /* ---------- 시작 ---------- */
@@ -386,12 +413,15 @@ document.addEventListener('keydown', e => {
   api.onUpdateStatus(msg => toast(msg));
   api.getVersion().then(v => { $('appVer').textContent = 'v' + v; });
   await refreshBin();
-  const last = await api.getLastRoot();
-  if (last) loadRoot(last);
+  roots = await api.getRoots();
+  roots.forEach(r => openSet.add(r));
+  selectedPath = roots[0] || null;
+  await refresh();
 })();
 
 /* ================= 오른쪽 담기함 ================= */
-let binNames = new Set();      // 선택된 담기함에 이미 있는 파일명(소문자)
+let binNames = new Set();
+const binChecked = new Set();   // 담기함에서 체크한 곡      // 선택된 담기함에 이미 있는 파일명(소문자)
 const binName = () => activeBin ? activeBin.split(/[\\/]/).pop() : '';
 const binNode = () => binTree && binTree.dirs.find(d => d.path === activeBin);
 function saveBinPrefs() {
@@ -437,13 +467,20 @@ function renderBin() {
     li.children[0].textContent = d.path === activeBin ? '📂' : '📁';
     li.children[1].textContent = d.name;
     li.children[2].textContent = d.files.length;
-    li.onclick = () => { activeBin = d.path; saveBinPrefs(); binNames = new Set(d.files.map(f => f.name.toLowerCase())); renderBin(); renderFiles(); };
+    li.onclick = () => { if (activeBin !== d.path) binChecked.clear(); activeBin = d.path; saveBinPrefs(); binNames = new Set(d.files.map(f => f.name.toLowerCase())); renderBin(); renderFiles(); };
     binDropTarget(li, () => d.path);
     ul.appendChild(li);
   }
 
   const n = binNode();
   $('binFilesHead').hidden = !n;
+  $('binLayerRow').hidden = !n || n.files.length < 2;
+  if (n) for (const p of [...binChecked]) if (!n.files.some(f => f.path === p)) binChecked.delete(p);
+  const cnt = binChecked.size;
+  $('binLayerBtn').disabled = cnt < 2;
+  $('binLayerBtn').textContent = cnt >= 2 ? `🔊 체크한 ${cnt}곡 동시 재생` : '🔊 2곡 이상 체크하면 동시 재생';
+  $('binAllChk').checked = !!n && n.files.length > 0 && n.files.every(f => binChecked.has(f.path));
+  $('binAllChk').indeterminate = !$('binAllChk').checked && cnt > 0;
   const fl = $('binFiles');
   fl.innerHTML = '';
   binDropTarget(fl, () => activeBin);
@@ -461,6 +498,15 @@ function renderBin() {
     const li = document.createElement('li');
     const isPlaying = cur && cur.path === f.path;
     if (isPlaying) li.className = 'playing';
+    if (layerPaths.has(f.path)) li.classList.add('layering');
+    if (binChecked.has(f.path)) li.classList.add('checked');
+    const cw = document.createElement('label');
+    cw.className = 'chk';
+    const cb = document.createElement('input');
+    cb.type = 'checkbox';
+    cb.checked = binChecked.has(f.path);
+    cb.onchange = () => { cb.checked ? binChecked.add(f.path) : binChecked.delete(f.path); renderBin(); };
+    cw.appendChild(cb);
     const btn = document.createElement('button');
     btn.className = 'play';
     btn.textContent = isPlaying && !audio.paused ? '❚❚' : '▶';
@@ -470,6 +516,7 @@ function renderBin() {
       qi = queue.findIndex(x => x.path === f.path);
       playCurrent();
     };
+    wirePad(btn, li, f);
     const nm = document.createElement('span');
     nm.className = 'fname';
     nm.textContent = stripExt(f.name);
@@ -484,7 +531,7 @@ function renderBin() {
       catch (err) { toast(err.message, true); }
       await refresh();
     };
-    li.append(btn, nm, del);
+    li.append(cw, btn, nm, del);
     fl.appendChild(li);
   }
 }
@@ -523,3 +570,146 @@ $('binPickRootBtn').onclick = async () => {
 };
 $('modeCopy').onclick = () => { binMode = 'copy'; saveBinPrefs(); renderBin(); };
 $('modeMove').onclick = () => { binMode = 'move'; saveBinPrefs(); renderBin(); };
+
+/* ================= 여러 곡 동시 재생 (Web Audio로 정확히 같은 순간에 시작) ================= */
+let actx = null;
+let layerSources = [];
+let layerPaths = new Set();
+let lastLayer = [];
+const decoded = new Map();     // path -> AudioBuffer (같은 파일 다시 재생할 때 빠르게)
+
+async function decodeFile(p) {
+  if (decoded.has(p)) return decoded.get(p);
+  const bytes = await api.readFile(p);
+  const buf = await actx.decodeAudioData(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength));
+  if (decoded.size > 200) decoded.clear();
+  decoded.set(p, buf);
+  return buf;
+}
+
+function stopLayer() {
+  for (const s of layerSources) { s.onended = null; try { s.stop(); } catch {} }
+  layerSources = [];
+  if (!layerPaths.size) return;
+  layerPaths = new Set();
+  $('layerBar').hidden = true;
+  $('nowPlaying').hidden = false;
+  renderFiles(); renderBin();
+}
+
+async function playLayered(paths) {
+  paths = [...new Set(paths)];
+  if (!paths.length) return;
+  if (paths.length === 1) toast('한 곡만 선택했어요. 그냥 재생합니다.');
+  stopLayer();
+  audio.pause();
+  actx ??= new AudioContext();
+  if (actx.state === 'suspended') await actx.resume();
+
+  const names = paths.map(p => stripExt(p.split(/[\\/]/).pop()));
+  const results = await Promise.allSettled(paths.map(decodeFile));
+  const ok = [], failed = [];
+  results.forEach((r, i) => r.status === 'fulfilled' ? ok.push([paths[i], r.value]) : failed.push(names[i]));
+  if (failed.length) toast(`재생할 수 없는 파일: ${failed.join(', ')}`, true);
+  if (!ok.length) return;
+
+  const loop = $('layerLoop').checked;
+  const startAt = actx.currentTime + 0.05;
+  let remaining = ok.length;
+  for (const [p, buf] of ok) {
+    const src = actx.createBufferSource();
+    src.buffer = buf;
+    src.loop = loop;
+    src.connect(actx.destination);
+    src.onended = () => { if (--remaining === 0) stopLayer(); };
+    src.start(startAt);
+    layerSources.push(src);
+  }
+  lastLayer = paths;
+  layerPaths = new Set(ok.map(x => x[0]));
+  const okNames = ok.map(x => stripExt(x[0].split(/[\\/]/).pop()));
+  $('layerInfo').textContent = `🔊 ${ok.length}곡 동시 재생: ${okNames.join(' + ')}`;
+  $('layerInfo').title = okNames.join('\n');
+  $('layerBar').hidden = false;
+  $('nowPlaying').hidden = true;
+  renderFiles(); renderBin();
+}
+
+$('layerBtn').onclick = () => {
+  if (checked.size < 2) { toast('동시에 재생할 곡을 2개 이상 체크하세요.'); return; }
+  playLayered([...checked]);
+};
+$('binLayerBtn').onclick = () => {
+  if (binChecked.size < 2) { toast('담기함에서 동시에 재생할 곡을 2개 이상 체크하세요.'); return; }
+  playLayered([...binChecked]);
+};
+$('binAllChk').onchange = e => {
+  const n = binNode();
+  if (!n) return;
+  for (const f of n.files) e.target.checked ? binChecked.add(f.path) : binChecked.delete(f.path);
+  renderBin();
+};
+$('layerStop').onclick = stopLayer;
+$('layerReplay').onclick = () => playLayered(lastLayer);
+$('layerLoop').onchange = () => { for (const s of layerSources) s.loop = $('layerLoop').checked; };
+
+/* ================= 겹쳐 재생 모드: ▶를 누를 때마다 같은 음원이 겹쳐서 새로 울림 ================= */
+let padMode = true;
+try { padMode = localStorage.getItem('padMode') !== 'off'; } catch {}
+const shots = new Set();
+
+function ensureCtx() {
+  actx ??= new AudioContext({ latencyHint: 'interactive' });
+  if (actx.state === 'suspended') actx.resume();
+  return actx;
+}
+function wirePad(btn, li, f) {
+  if (!padMode) return;
+  btn.classList.add('pad');
+  btn.textContent = '▶';
+  btn.title = '누를 때마다 겹쳐서 재생';
+  btn.onclick = null;
+  // 클릭(손을 뗄 때)보다 빠르게, 누르는 순간 바로 소리
+  btn.onpointerdown = e => { if (e.button === 0) { e.preventDefault(); shoot(f.path, li, btn); } };
+  btn.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); shoot(f.path, li, btn); } };
+  li.onmouseenter = () => { ensureCtx(); decodeFile(f.path).catch(() => {}); };   // 미리 읽어두기
+}
+async function shoot(p, li, btn) {
+  ensureCtx();
+  let buf;
+  try { buf = await decodeFile(p); }
+  catch { toast('재생할 수 없는 파일입니다: ' + p.split(SEP).pop(), true); return; }
+  const src = actx.createBufferSource();
+  src.buffer = buf;
+  src.connect(actx.destination);
+  src.onended = () => { shots.delete(src); updateShotBar(); };
+  src.start();
+  shots.add(src);
+  updateShotBar();
+  for (const el of [li, btn]) { el.classList.remove('hit'); void el.offsetWidth; el.classList.add('hit'); }
+}
+function stopShots() {
+  for (const s of shots) { s.onended = null; try { s.stop(); } catch {} }
+  shots.clear();
+  updateShotBar();
+}
+function updateShotBar() {
+  $('shotBar').hidden = shots.size === 0;
+  $('shotCount').textContent = `🥁 ${shots.size}개 겹쳐 재생 중`;
+}
+function setPadMode(on) {
+  padMode = on;
+  try { localStorage.setItem('padMode', on ? 'on' : 'off'); } catch {}
+  $('padBtn').classList.toggle('on', on);
+  $('padBtn').textContent = on ? '🥁 겹쳐 재생: 켬' : '🥁 겹쳐 재생: 끔';
+  if (!on) stopShots();
+  renderFiles(); renderBin();
+  toast(on ? '겹쳐 재생 켬: ▶를 누를 때마다 소리가 겹쳐서 울립니다.' : '겹쳐 재생 끔: ▶가 일반 플레이어로 재생합니다.');
+}
+$('padBtn').onclick = () => setPadMode(!padMode);
+$('shotStop').onclick = stopShots;
+$('padBtn').classList.toggle('on', padMode);
+$('padBtn').textContent = padMode ? '🥁 겹쳐 재생: 켬' : '🥁 겹쳐 재생: 끔';
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && shots.size) stopShots();
+});

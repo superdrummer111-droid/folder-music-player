@@ -163,3 +163,40 @@ dialog::backdrop { background: rgba(0,0,0,.35); }
 .bin-files .play { width: 26px; height: 26px; font-size: 10px; }
 .bin-files li.playing .play { background: var(--accent); border-color: var(--accent); color: #fff; }
 .empty.small { padding: 16px; font-size: 13px; }
+
+/* 동시 재생 */
+.files li.layering .fname, .bin-files li.layering .fname { color: var(--accent); font-weight: 600; }
+.files li.layering .play, .bin-files li.layering .play { background: var(--accent); border-color: var(--accent); color: #fff; }
+#layerBar {
+  display: flex; align-items: center; gap: 8px; padding: 4px 6px 4px 12px; border-radius: 10px;
+  background: var(--accent-weak); color: var(--accent); font-weight: 600; flex: 2 1 300px; min-width: 0;
+}
+#layerBar[hidden] { display: none; }
+#layerInfo { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.loopchk { display: flex; align-items: center; gap: 4px; font-weight: normal; color: var(--text); font-size: 13px; cursor: pointer; }
+.loopchk input { accent-color: var(--accent); }
+
+.bin-layer { padding: 0 8px 6px; }
+.bin-layer button { width: 100%; }
+.bin-layer button:disabled { opacity: .45; cursor: default; }
+.bin-files li.checked { background: var(--accent-weak); }
+.bin-files .chk { width: 18px; }
+
+/* 여러 폴더(루트) */
+.tree > li + li { margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--line); }
+.node .rm { margin-left: auto; border: 0; background: transparent; padding: 0 4px; opacity: 0; color: var(--muted); font-size: 12px; }
+.node:hover .rm { opacity: .8; }
+.node .rm:hover { opacity: 1; color: var(--danger); background: transparent; }
+.node.root .label { font-weight: 600; }
+
+/* 겹쳐 재생 */
+.play.pad { color: var(--accent); border-color: var(--accent); }
+@keyframes hit { from { background: var(--accent); color: #fff; } to { background: transparent; } }
+.play.pad.hit { animation: hit .35s ease-out; }
+.files li.hit, .bin-files li.hit { animation: rowhit .35s ease-out; }
+@keyframes rowhit { from { background: var(--accent-weak); } }
+#shotBar {
+  display: flex; align-items: center; gap: 8px; padding: 4px 6px 4px 12px; border-radius: 10px;
+  background: var(--accent-weak); color: var(--accent); font-weight: 600; flex: none;
+}
+#shotBar[hidden] { display: none; }

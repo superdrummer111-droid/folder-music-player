@@ -66,17 +66,28 @@ function createWindow() {
   win.on('close', () => { const [w, h] = win.getSize(); writeSettings({ width: w, height: h }); });
 }
 
-ipcMain.handle('get-last-root', () => {
-  const r = readSettings().root;
-  return r && fs.existsSync(r) ? r : null;
-});
-ipcMain.handle('pick-root', async (e) => {
+/* 왼쪽 탐색기에 보이는 폴더들 (여러 개) */
+function getRoots() {
+  const st = readSettings();
+  const roots = st.roots || (st.root ? [st.root] : []);
+  return roots.filter(r => fs.existsSync(r));
+}
+ipcMain.handle('get-roots', () => getRoots());
+ipcMain.handle('add-root', async (e) => {
   const res = await dialog.showOpenDialog(BrowserWindow.fromWebContents(e.sender), {
-    title: '음악 폴더 선택', properties: ['openDirectory'],
+    title: '탐색기에 추가할 폴더 선택', properties: ['openDirectory', 'multiSelections'],
   });
   if (res.canceled) return null;
-  writeSettings({ root: res.filePaths[0] });
-  return res.filePaths[0];
+  const roots = getRoots();
+  const added = [];
+  for (const p of res.filePaths) if (!roots.includes(p)) { roots.push(p); added.push(p); }
+  writeSettings({ roots });
+  return { roots, added };
+});
+ipcMain.handle('remove-root', (e, p) => {
+  const roots = getRoots().filter(r => r !== p);
+  writeSettings({ roots });
+  return roots;
 });
 ipcMain.handle('pick-dest', async (e, defaultPath) => {
   const res = await dialog.showOpenDialog(BrowserWindow.fromWebContents(e.sender), {
@@ -167,6 +178,7 @@ function setupAutoUpdate(win) {
   autoUpdater.checkForUpdates().catch(() => {});
 }
 ipcMain.handle('get-version', () => app.getVersion());
+ipcMain.handle('read-file', (e, p) => fs.readFileSync(p));
 
 app.whenReady().then(createWindow);
 app.on('window-all-closed', () => app.quit());
