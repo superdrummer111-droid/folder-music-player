@@ -67,7 +67,7 @@ async function addRoot() {
   if (!res) return;
   roots = res.roots;
   for (const p of res.added) openSet.add(p);
-  if (res.added.length) { selectedPath = res.added[0]; checked.clear(); }
+  if (res.added.length) { selectedPath = res.added[0]; }
   await refresh();
   if (res.added.length) toast(`폴더 ${res.added.length}개를 추가했습니다.`);
   else toast('이미 추가된 폴더입니다.');
@@ -108,6 +108,14 @@ function treeItem(node) {
   cnt.className = 'count';
   cnt.textContent = total(node);
   row.append(tw, label, cnt);
+  const nChecked = checkedUnder(node.path);
+  if (nChecked) {
+    const b = document.createElement('span');
+    b.className = 'selbadge';
+    b.title = `이 폴더 안에서 ${nChecked}곡 선택됨`;
+    b.textContent = '✓' + nChecked;
+    row.appendChild(b);
+  }
   if (roots.includes(node.path)) {
     row.classList.add('root');
     const rm = document.createElement('button');
@@ -119,7 +127,7 @@ function treeItem(node) {
   }
   row.onclick = () => {
     if (node.dirs.length) openSet.add(node.path);
-    if (selectedPath !== node.path) { selectedPath = node.path; checked.clear(); $('search').value = ''; }
+    if (selectedPath !== node.path) { selectedPath = node.path; $('search').value = ''; }   // 체크는 폴더를 옮겨도 유지
     renderTree(); renderFiles();
   };
 
@@ -233,10 +241,22 @@ function renderFiles() {
 }
 $('search').oninput = renderFiles;
 
+const dirOf = p => p.slice(0, Math.max(p.lastIndexOf('/'), p.lastIndexOf('\\')));
+function checkedUnder(dir) {
+  let n = 0;
+  for (const p of checked) if (p.startsWith(dir) && SEP.test(p[dir.length])) n++;
+  return n;
+}
+let selListOpen = false;
 function updateSelbar() {
   const vis = visibleFiles();
   $('selbar').hidden = checked.size === 0;
-  $('selCount').textContent = `${checked.size}곡 선택됨`;
+  const nDirs = new Set([...checked].map(dirOf)).size;
+  $('selCount').textContent = `${checked.size}곡 선택됨` + (nDirs > 1 ? ` · ${nDirs}개 폴더` : '');
+  if (!checked.size) selListOpen = false;
+  $('selListBtn').textContent = selListOpen ? '▴ 선택 목록 닫기' : '▾ 선택 목록';
+  renderSelList();
+  renderTree();
   const all = $('allChk');
   all.disabled = !vis.length;
   all.checked = vis.length > 0 && vis.every(f => checked.has(f.path));
@@ -247,6 +267,46 @@ $('allChk').onchange = e => {
   renderFiles();
 };
 $('clearSelBtn').onclick = () => { checked.clear(); renderFiles(); };
+$('selListBtn').onclick = () => { selListOpen = !selListOpen; updateSelbar(); };
+
+/* 여러 폴더에서 고른 곡 목록 */
+function relPath(dir) {
+  const rp = rootOf(dir) || dir;
+  const rootName = rp.split(SEP).filter(Boolean).pop() || rp;
+  return (rootName + dir.slice(rp.length)).split(SEP).filter(Boolean).join(' › ');
+}
+function renderSelList() {
+  const ul = $('selList');
+  ul.hidden = !selListOpen;
+  ul.innerHTML = '';
+  if (!selListOpen) return;
+  const items = [...checked].map(p => findFile(p) || { name: p.split(SEP).pop(), path: p });
+  items.sort((a, b) => a.path.localeCompare(b.path, 'ko', { numeric: true }));
+  for (const f of items) {
+    const li = document.createElement('li');
+    const btn = document.createElement('button');
+    btn.className = 'play';
+    btn.textContent = '▶';
+    btn.title = '재생';
+    btn.onclick = () => { queue = items.map(x => ({ ...x })); qi = queue.findIndex(x => x.path === f.path); playCurrent(); };
+    wirePad(btn, li, f);
+    const nm = document.createElement('span');
+    nm.className = 'fname';
+    nm.textContent = stripExt(f.name);
+    const dir = document.createElement('span');
+    dir.className = 'seldir';
+    dir.textContent = relPath(dirOf(f.path));
+    dir.title = '이 폴더로 가기';
+    dir.onclick = () => { const d = dirOf(f.path); for (let x = d; x && rootOf(x); x = dirOf(x)) openSet.add(x); selectedPath = d; renderFiles(); };
+    const rm = document.createElement('button');
+    rm.className = 'icon';
+    rm.title = '선택에서 빼기';
+    rm.textContent = '✕';
+    rm.onclick = () => { checked.delete(f.path); renderFiles(); };
+    li.append(btn, nm, dir, rm);
+    ul.appendChild(li);
+  }
+}
 
 /* ---------- 재생 중인 파일을 건드릴 때 잠깐 놓아주기 (Windows 파일 잠금 방지) ---------- */
 function releaseIfPlaying(paths) {

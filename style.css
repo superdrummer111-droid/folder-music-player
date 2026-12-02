@@ -200,3 +200,17 @@ dialog::backdrop { background: rgba(0,0,0,.35); }
   background: var(--accent-weak); color: var(--accent); font-weight: 600; flex: none;
 }
 #shotBar[hidden] { display: none; }
+
+/* 여러 폴더 다중 선택 */
+.selbadge { margin-left: 4px; font-size: 11px; font-weight: 700; color: #fff; background: var(--accent); border-radius: 9px; padding: 0 6px; line-height: 17px; }
+.sellist {
+  list-style: none; margin: 0; padding: 4px 8px 8px;
+  max-height: 40vh; overflow: auto; background: var(--accent-weak); border-bottom: 1px solid var(--line);
+  box-shadow: 0 6px 12px rgba(0,0,0,.08);
+}
+.sellist li { display: flex; align-items: center; gap: 8px; padding: 3px 8px; border-radius: 6px; }
+.sellist li:hover { background: var(--panel); }
+.sellist .play { width: 26px; height: 26px; font-size: 10px; }
+.sellist .fname { flex: 0 1 auto; }
+.sellist .seldir { flex: 1; min-width: 0; color: var(--muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; text-align: right; }
+.sellist .seldir:hover { color: var(--accent); text-decoration: underline; }
