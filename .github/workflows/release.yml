@@ -1,8 +1,12 @@
 name: Release (Windows)
 
+# main에 package.json(버전)이 바뀌어 올라오면 빌드해서 Releases에 올림.
+# 같은 버전의 릴리스가 이미 있으면 건너뜀.
 on:
   push:
-    tags: ["v*"]
+    branches: [main]
+    paths: ["package.json"]
+  workflow_dispatch:
 
 permissions:
   contents: write
@@ -16,8 +20,20 @@ jobs:
         with:
           node-version: 22
           cache: npm
+      - name: Skip if this version is already released
+        id: check
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          v=$(node -p "require('./package.json').version")
+          if gh release view "v$v" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "v$v already released"; echo "skip=true" >> "$GITHUB_OUTPUT"
+          fi
       - run: npm ci
+        if: steps.check.outputs.skip != 'true'
       - name: Build installer and publish to GitHub Releases
+        if: steps.check.outputs.skip != 'true'
         run: npx electron-builder --win --publish always
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

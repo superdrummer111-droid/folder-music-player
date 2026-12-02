@@ -45,12 +45,4 @@ npm run dist:win
 Mac에서는 `npm run dist:mac`을 실행하면 `.dmg`가 만들어집니다.
 
 ## 새 버전 배포 (개발자용)
-`package.json`의 `version`을 올린 뒤 같은 번호로 태그를 푸시하면 GitHub Actions가 Windows에서 빌드해 Releases에 올립니다.
-
-```bash
-git tag v1.2.1
-```
-
-```bash
-git push origin main --tags
-```
+`package.json`의 `version`을 올려서 main에 푸시하면 GitHub Actions가 Windows에서 빌드해 Releases에 올립니다. 설치된 앱은 다음 실행 때 자동으로 업데이트됩니다.
